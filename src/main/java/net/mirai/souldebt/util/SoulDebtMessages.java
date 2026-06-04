@@ -1,0 +1,68 @@
+package net.mirai.souldebt.util;
+
+import java.util.List;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+
+public final class SoulDebtMessages {
+    private SoulDebtMessages() {
+    }
+
+    public static Component lifeAppleConsumed(int grantedLives, int currentLives) {
+    return Component.translatable("chat.souldebt.life_apple_consumed", grantedLives, currentLives)
+        .withStyle(ChatFormatting.GREEN);
+    }
+
+    public static Component deathHeader(boolean consumedLife, int livesLeft) {
+        if (consumedLife) {
+        return Component.translatable("chat.souldebt.death_life_consumed", livesLeft)
+            .withStyle(ChatFormatting.GREEN);
+        }
+
+    return Component.translatable("chat.souldebt.death_items_sacrificed")
+                .withStyle(ChatFormatting.RED);
+    }
+
+    public static Component noDeletableItems() {
+    return Component.translatable("chat.souldebt.no_eligible_items")
+                .withStyle(ChatFormatting.YELLOW);
+    }
+
+    public static Component removedItem(ItemStack stack) {
+        return Component.literal("  \u2022 ").withStyle(ChatFormatting.DARK_GRAY)
+                .append(stack.getHoverName().copy().withStyle(ChatFormatting.GOLD))
+                .append(Component.literal(" x" + stack.getCount()).withStyle(ChatFormatting.GRAY));
+    }
+
+    public static Component xpLost(int xpLostPoints) {
+        return Component.translatable("chat.souldebt.xp_lost", xpLostPoints)
+                .withStyle(ChatFormatting.DARK_RED);
+    }
+
+    public static void sendDeathSummary(
+            net.minecraft.server.level.ServerPlayer player,
+            boolean consumedLife,
+            List<ItemStack> removed,
+            int xpLostPoints,
+            int livesLeft
+    ) {
+        player.sendSystemMessage(deathHeader(consumedLife, livesLeft));
+
+        if (!consumedLife) {
+            if (removed.isEmpty()) {
+                player.sendSystemMessage(noDeletableItems());
+            } else {
+                player.sendSystemMessage(Component.translatable("chat.souldebt.items_removed_header")
+                        .withStyle(ChatFormatting.DARK_RED));
+                for (ItemStack stack : removed) {
+                    player.sendSystemMessage(removedItem(stack));
+                }
+            }
+
+            if (xpLostPoints > 0) {
+                player.sendSystemMessage(xpLost(xpLostPoints));
+            }
+        }
+    }
+}
