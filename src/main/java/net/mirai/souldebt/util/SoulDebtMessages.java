@@ -1,6 +1,7 @@
 package net.mirai.souldebt.util;
 
 import java.util.List;
+import net.mirai.souldebt.config.SoulDebtConfig;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -10,22 +11,42 @@ public final class SoulDebtMessages {
     }
 
     public static Component lifeAppleConsumed(int grantedLives, int currentLives) {
-    return Component.translatable("chat.souldebt.life_apple_consumed", grantedLives, currentLives)
-        .withStyle(ChatFormatting.GREEN);
+        return Component.translatable("chat.souldebt.life_apple_consumed", grantedLives, currentLives)
+                .withStyle(ChatFormatting.GREEN);
     }
 
-    public static Component deathHeader(boolean consumedLife, int livesLeft) {
+    public static Component lifeAppleFull() {
+        return Component.translatable("chat.souldebt.life_apple_full")
+                .withStyle(ChatFormatting.YELLOW);
+    }
+
+    public static Component deathHeader(boolean consumedLife, boolean removedItems, boolean lostXp, int livesLeft) {
         if (consumedLife) {
-        return Component.translatable("chat.souldebt.death_life_consumed", livesLeft)
-            .withStyle(ChatFormatting.GREEN);
+            return Component.translatable("chat.souldebt.death_life_consumed", livesLeft)
+                    .withStyle(ChatFormatting.GREEN);
         }
 
-    return Component.translatable("chat.souldebt.death_items_sacrificed")
+        if (removedItems && lostXp) {
+            return Component.translatable("chat.souldebt.death_items_and_xp_sacrificed")
+                    .withStyle(ChatFormatting.RED);
+        }
+
+        if (removedItems) {
+            return Component.translatable("chat.souldebt.death_items_sacrificed")
+                    .withStyle(ChatFormatting.RED);
+        }
+
+        if (lostXp) {
+            return Component.translatable("chat.souldebt.death_xp_sacrificed")
                 .withStyle(ChatFormatting.RED);
+        }
+
+        return Component.translatable("chat.souldebt.death_no_penalty")
+                .withStyle(ChatFormatting.YELLOW);
     }
 
     public static Component noDeletableItems() {
-    return Component.translatable("chat.souldebt.no_eligible_items")
+        return Component.translatable("chat.souldebt.no_eligible_items")
                 .withStyle(ChatFormatting.YELLOW);
     }
 
@@ -47,12 +68,18 @@ public final class SoulDebtMessages {
             int xpLostPoints,
             int livesLeft
     ) {
-        player.sendSystemMessage(deathHeader(consumedLife, livesLeft));
+        if (!SoulDebtConfig.clientChatMessagesEnabled()) {
+            return;
+        }
+
+        boolean removedItems = !removed.isEmpty();
+        boolean lostXp = xpLostPoints > 0;
+        player.sendSystemMessage(deathHeader(consumedLife, removedItems, lostXp, livesLeft));
 
         if (!consumedLife) {
-            if (removed.isEmpty()) {
+            if (!removedItems && lostXp) {
                 player.sendSystemMessage(noDeletableItems());
-            } else {
+            } else if (removedItems) {
                 player.sendSystemMessage(Component.translatable("chat.souldebt.items_removed_header")
                         .withStyle(ChatFormatting.DARK_RED));
                 for (ItemStack stack : removed) {
@@ -60,7 +87,7 @@ public final class SoulDebtMessages {
                 }
             }
 
-            if (xpLostPoints > 0) {
+            if (lostXp) {
                 player.sendSystemMessage(xpLost(xpLostPoints));
             }
         }

@@ -12,6 +12,8 @@ public record PlaySoulDebtEffectPayload(int effectId) implements CustomPacketPay
     public static final int PURCHASE_FAILED = 2;
     public static final int LIFE_CONSUMED = 3;
     public static final int ITEMS_LOST = 4;
+    public static final int XP_LOST = 5;
+    public static final int ITEMS_AND_XP_LOST = 6;
 
     public static final Type<PlaySoulDebtEffectPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(SoulDebt.MOD_ID, "play_effect"));

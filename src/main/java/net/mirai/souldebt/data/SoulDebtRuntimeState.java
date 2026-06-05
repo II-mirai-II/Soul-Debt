@@ -12,6 +12,7 @@ public final class SoulDebtRuntimeState {
     public static final Map<UUID, Integer> CLIENT_LIVES = new ConcurrentHashMap<>();
     public static final Map<UUID, Integer> CLIENT_PENDING_EFFECTS = new ConcurrentHashMap<>();
     public static final Map<UUID, HudPulseState> CLIENT_HUD_PULSE = new ConcurrentHashMap<>();
+    public static final Map<UUID, LifeBarState> CLIENT_LIFE_BAR = new ConcurrentHashMap<>();
 
     private SoulDebtRuntimeState() {
     }
@@ -29,5 +30,8 @@ public final class SoulDebtRuntimeState {
     }
 
     public record HudPulseState(String floatingText, int color, long startMillis, long endMillis) {
+    }
+
+    public record LifeBarState(int previousLives, int currentLives, long changedMillis) {
     }
 }

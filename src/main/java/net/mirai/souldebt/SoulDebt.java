@@ -39,10 +39,11 @@ public final class SoulDebt {
         NeoForge.EVENT_BUS.addListener(SoulDebtGameplayEvents::onPlayerLogin);
         NeoForge.EVENT_BUS.addListener(SoulDebtMobDropEvents::onLivingDrops);
         NeoForge.EVENT_BUS.addListener(SoulDebtTraderEvents::onFinalizeSpawn);
+        NeoForge.EVENT_BUS.addListener(SoulDebtTraderEvents::onItemUseStart);
         NeoForge.EVENT_BUS.addListener(SoulDebtTraderEvents::onItemUseFinish);
 
         if (FMLEnvironment.dist.isClient()) {
-            NeoForge.EVENT_BUS.addListener(SoulDebtHudEvents::onRenderGui);
+            modBus.addListener(SoulDebtHudEvents::registerGuiLayers);
         }
     }
 

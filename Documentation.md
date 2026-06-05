@@ -22,9 +22,9 @@ When a player dies, Soul Debt runs a server-side sequence:
 1. Capture full pre-death state (inventory, armor, offhand, selected slot, total XP).
 2. Remove normal drops and (optionally) prevent XP orbs from spawning.
 3. On clone/respawn, restore captured state.
-4. Apply penalty logic:
-5. If current lives >= lives_consumed_per_death: consume lives.
-6. Else: remove random eligible items and optionally remove XP percentage.
+4. Apply penalty logic.
+5. If current lives >= 1, consume exactly 1 stored life.
+6. Otherwise, remove random eligible items and optionally remove XP percentage.
 7. Sync updated lives to client.
 8. Send summary message and trigger visual/audio effect payload.
 
@@ -35,14 +35,16 @@ This design keeps the system predictable for multiplayer and avoids client-side 
 ### 3.1 Lives
 
 - Lives are your first death protection currency.
-- If you have enough lives, death consumes lives instead of deleting items.
-- Maximum stored lives is limited by max_lives.
+- If you have at least 1 life, death consumes exactly 1 life instead of deleting items.
+- Stored lives are capped internally at 10 and shown as blue borders on the vanilla heart bar.
 
 ### 3.2 Soul Apple Sources
 
 - Wandering Trader can sell a marked enchanted golden apple (Soul Apple).
 - Vanilla mobs killed by players can also drop marked Soul Apples, based on configurable tiers.
-- Consuming it grants configurable lives.
+- Consuming it grants configurable lives, clamped to the internal 10-life cap.
+- If the player already has 10 stored lives, the Soul Apple cannot be consumed.
+- If only part of the configured grant fits, the message shows the real amount gained.
 - The offer has configurable emerald cost, max uses, trader XP reward, and price multiplier.
 - Mob drops are not affected by Looting.
 
@@ -58,15 +60,16 @@ If a player has no usable lives:
 ### 3.4 XP Rules
 
 - XP orb drops from player death can be globally blocked.
-- Additional XP penalty can be applied only when item penalty happens.
+- Additional XP penalty can be applied when the player dies without stored lives.
 - XP loss is percentage-based over total XP points.
 
 ## 4. HUD and Effects ✨
 
 Soul Debt includes a life HUD and event feedback system.
 
-- Life text appears near vanilla HUD.
-- Event pulse can temporarily recolor HUD text.
+- Blue borders appear on the vanilla heart bar, one border per stored life.
+- The borders follow vanilla heart movement, including low-health shake and regeneration heart jumps.
+- Event pulse can temporarily animate the stored-life borders.
 - Floating text can appear and rise over time.
 - Sounds and particles are triggered per event type.
 
@@ -75,7 +78,9 @@ Event categories:
 - Purchase success
 - Purchase failed
 - Life consumed on death
-- Items/XP lost on death
+- Items lost on death
+- XP lost on death
+- Items and XP lost on death
 
 ## 5. Full Configuration Reference 🧩
 
@@ -83,7 +88,7 @@ Config file generated at:
 
 - config/souldebt-server.toml
 
-All options below are server-side balance controls.
+All options below are generated in `souldebt-server.toml`.
 
 ### 5.1 [death]
 
@@ -91,18 +96,19 @@ All options below are server-side balance controls.
 | --- | --- | --- | --- | --- |
 | items_removed_per_death | int | 1 | 1..40 | Number of random eligible slots penalized when player has no lives. |
 | remove_whole_stack | boolean | true | true/false | If true, delete full selected stack. If false, remove exactly 1 item from stack. |
-| enable_xp_loss_on_item_penalty | boolean | true | true/false | Enables XP penalty when item penalty is applied. |
+| enable_xp_loss_on_item_penalty | boolean | true | true/false | Enables XP penalty when the player dies without stored lives. |
 | xp_loss_percent_on_item_penalty | int | 25 | 0..100 | Percent of total XP points removed when player has no lives and XP penalty is enabled. |
 | block_player_xp_orb_drop_on_death | boolean | true | true/false | If true, player deaths do not spawn XP orbs. |
 | affect_creative_players | boolean | false | true/false | If true, creative players are also punished by Soul Debt rules. |
 | affect_spectator_players | boolean | false | true/false | If true, spectator players are also punished by Soul Debt rules. |
 
-### 5.2 [lives]
+### 5.2 [messages]
 
 | Key | Type | Default | Range | Description |
 | --- | --- | --- | --- | --- |
-| max_lives | int | 99 | 0..10000 | Hard cap for stored lives. |
-| lives_consumed_per_death | int | 1 | 1..100 | Lives consumed each death before item/XP penalty applies. |
+| enable_client_chat_messages | boolean | true | true/false | If false, Soul Debt does not send chat messages to players. |
+
+This option only suppresses chat messages. HUD borders, sync, sounds, particles, and gameplay rules remain active.
 
 ### 5.3 [trader_offer]
 
@@ -110,7 +116,7 @@ All options below are server-side balance controls.
 | --- | --- | --- | --- | --- |
 | enable_life_apple_offer | boolean | true | true/false | Enables native Wandering Trader Soul Apple offer. |
 | life_apple_emerald_cost | int | 32 | 1..64 | Emerald cost for Soul Apple. |
-| life_apple_lives_granted | int | 1 | 1..100 | Lives granted when consuming marked Soul Apple. |
+| life_apple_lives_granted | int | 1 | 1..100 | Lives granted when consuming marked Soul Apple, clamped to the internal 10-life cap. Soul Apples cannot be consumed at 10 lives. |
 | life_apple_max_uses | int | 3 | 1..64 | How many times a trader can sell the Soul Apple. |
 | life_apple_xp_reward | int | 2 | 0..20 | Villager/trader XP reward per Soul Apple sale. |
 | life_apple_price_multiplier | double | 0.05 | 0.0..5.0 | Offer price multiplier behavior. |
@@ -157,10 +163,6 @@ remove_whole_stack = false
 enable_xp_loss_on_item_penalty = false
 xp_loss_percent_on_item_penalty = 0
 
-[lives]
-max_lives = 150
-lives_consumed_per_death = 1
-
 [trader_offer]
 life_apple_emerald_cost = 20
 life_apple_lives_granted = 2
@@ -178,10 +180,6 @@ remove_whole_stack = true
 enable_xp_loss_on_item_penalty = true
 xp_loss_percent_on_item_penalty = 25
 
-[lives]
-max_lives = 99
-lives_consumed_per_death = 1
-
 [trader_offer]
 life_apple_emerald_cost = 32
 life_apple_lives_granted = 1
@@ -198,10 +196,6 @@ items_removed_per_death = 3
 remove_whole_stack = true
 enable_xp_loss_on_item_penalty = true
 xp_loss_percent_on_item_penalty = 40
-
-[lives]
-max_lives = 25
-lives_consumed_per_death = 2
 
 [trader_offer]
 life_apple_emerald_cost = 48
@@ -223,11 +217,12 @@ life_apple_max_uses = 1
 - Soul Apple cost should track your emerald economy speed.
 - In villager-heavy packs, consider increasing cost or reducing max uses.
 - Tune life_apple_mob_drops tier chances and amounts to match your combat pace.
-- In combat-focused packs, increase lives_consumed_per_death instead of extreme item loss for cleaner feel.
+- `life_apple_lives_granted` can be above 1, but it is still clamped to 10 and cannot be used once the player is full.
+- In combat-focused packs, tune Soul Apple access and item/XP penalties instead of changing the fixed 1-life death cost.
 
 ### 7.3 UX Tuning
 
-- HUD and effects use fixed defaults and are no longer exposed in the generated server config.
+- HUD, effects, the 10-life cap, and the 1-life death cost use fixed defaults and are no longer exposed in the generated server config.
 
 ## 8. Troubleshooting 🛠️
 
@@ -235,7 +230,7 @@ life_apple_max_uses = 1
 
 Check:
 
-- lives_consumed_per_death is not greater than available lives.
+- the player has no blue stored-life borders left on the vanilla heart bar.
 - player mode settings (creative/spectator punishment).
 - protected_items list does not include expected IDs.
 
@@ -252,9 +247,18 @@ Check:
 Check:
 
 - GUI not hidden in client settings
-- another HUD mod is not drawing over the same area
+- local player is not in Creative or Spectator mode
+- another HUD/resource-pack change is not replacing or covering the vanilla heart bar
 
-### 8.4 "No Soul Apple drops from mobs"
+### 8.4 "Soul Apple is not consumed"
+
+Check:
+
+- the player may already have 10 stored lives
+- the item is a marked Soul Debt Soul Apple, not a regular enchanted golden apple
+- client chat messages may be disabled, hiding the "stored lives are full" warning
+
+### 8.5 "No Soul Apple drops from mobs"
 
 Check:
 
@@ -275,7 +279,7 @@ No. Soul Debt clears standard player drops and restores inventory from pre-death
 
 ### Can I disable XP orb drops but keep XP loss penalty?
 
-Yes. Orb drop blocking and XP penalty on item loss are separate options.
+Yes. Orb drop blocking and XP penalty when the player dies without stored lives are separate options.
 
 ### Can protected items include modded items?
 
@@ -283,7 +287,10 @@ Yes. Add full namespaced IDs, for example:
 
 ```toml
 [protected_items]
-ids = ["minecraft:totem_of_undying", "yourmod:legendary_blade"]
+ids = [
+	"minecraft:totem_of_undying",
+	"yourmod:legendary_blade"
+]
 ```
 
 ## 10. Support and Feedback 🤝

@@ -1,5 +1,12 @@
 package net.mirai.souldebt.config;
 
+import com.electronwill.nightconfig.core.CommentedConfig;
+import com.electronwill.nightconfig.core.io.WritingMode;
+import com.electronwill.nightconfig.toml.TomlWriter;
+import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -13,18 +20,18 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 import org.apache.commons.lang3.tuple.Pair;
 
 public final class SoulDebtConfig {
+    public static final int MAX_STORED_LIVES = 10;
+
     private static final int DEFAULT_ITEMS_REMOVED_PER_DEATH = 1;
-    private static final int DEFAULT_MAX_LIVES = 99;
-    private static final int DEFAULT_LIVES_CONSUMED_PER_DEATH = 1;
+    private static final int LIVES_CONSUMED_PER_DEATH = 1;
     private static final boolean DEFAULT_REMOVE_WHOLE_STACK = true;
     private static final boolean DEFAULT_ENABLE_XP_LOSS_ON_ITEM_PENALTY = true;
     private static final int DEFAULT_XP_LOSS_PERCENT_ON_ITEM_PENALTY = 25;
     private static final boolean DEFAULT_BLOCK_PLAYER_XP_ORB_DROP_ON_DEATH = true;
     private static final boolean DEFAULT_AFFECT_CREATIVE_PLAYERS = false;
     private static final boolean DEFAULT_AFFECT_SPECTATOR_PLAYERS = false;
+    private static final boolean DEFAULT_ENABLE_CLIENT_CHAT_MESSAGES = true;
     private static final boolean DEFAULT_SHOW_HUD = true;
-    private static final int DEFAULT_HUD_BASE_OFFSET_X = 12;
-    private static final int DEFAULT_HUD_BASE_OFFSET_Y = -49;
     private static final int DEFAULT_HUD_OFFSET_X = 0;
     private static final int DEFAULT_HUD_OFFSET_Y = 0;
     private static final int DEFAULT_HUD_FLOATING_TEXT_OFFSET_X = 2;
@@ -53,11 +60,13 @@ public final class SoulDebtConfig {
     private static final boolean DEFAULT_SHOW_HUD_PULSE_ON_EFFECTS = true;
     private static final boolean DEFAULT_SHOW_HUD_FLOATING_TEXT = true;
     private static final long DEFAULT_EFFECT_PULSE_DURATION_MS = 1200L;
-    private static final int DEFAULT_EFFECT_COLOR_DEFAULT = 0xFFFFFFFF;
+    private static final int DEFAULT_EFFECT_COLOR_DEFAULT = 0xFF55FFFF;
     private static final int DEFAULT_EFFECT_COLOR_PURCHASE_SUCCESS = 0xFF55FF55;
     private static final int DEFAULT_EFFECT_COLOR_PURCHASE_FAILED = 0xFFFF5555;
     private static final int DEFAULT_EFFECT_COLOR_LIFE_CONSUMED = 0xFF55FFFF;
     private static final int DEFAULT_EFFECT_COLOR_ITEMS_LOST = 0xFFFFAA00;
+    private static final int DEFAULT_EFFECT_COLOR_XP_LOST = 0xFFFF5555;
+    private static final int DEFAULT_EFFECT_COLOR_ITEMS_AND_XP_LOST = 0xFFFFAA00;
     private static final double DEFAULT_PURCHASE_SUCCESS_SOUND_VOLUME = 0.8D;
     private static final double DEFAULT_PURCHASE_SUCCESS_SOUND_PITCH = 1.2D;
     private static final double DEFAULT_PURCHASE_FAILED_SOUND_VOLUME = 0.7D;
@@ -66,10 +75,13 @@ public final class SoulDebtConfig {
     private static final double DEFAULT_LIFE_CONSUMED_SOUND_PITCH = 1.1D;
     private static final double DEFAULT_ITEMS_LOST_SOUND_VOLUME = 0.5D;
     private static final double DEFAULT_ITEMS_LOST_SOUND_PITCH = 0.8D;
+    private static final double DEFAULT_XP_LOST_SOUND_VOLUME = 0.6D;
+    private static final double DEFAULT_XP_LOST_SOUND_PITCH = 0.7D;
     private static final int DEFAULT_PURCHASE_SUCCESS_PARTICLE_COUNT = 6;
     private static final int DEFAULT_PURCHASE_FAILED_PARTICLE_COUNT = 5;
     private static final int DEFAULT_LIFE_CONSUMED_PARTICLE_COUNT = 8;
     private static final int DEFAULT_ITEMS_LOST_PARTICLE_COUNT = 8;
+    private static final int DEFAULT_XP_LOST_PARTICLE_COUNT = 10;
 
     public static final Server SERVER;
     public static final ModConfigSpec SPEC;
@@ -90,6 +102,7 @@ public final class SoulDebtConfig {
         if (config.getSpec() == SPEC) {
             configLoaded = true;
             rebuildCache();
+            formatLoadedConfig(config);
         }
     }
 
@@ -106,12 +119,12 @@ public final class SoulDebtConfig {
         return configLoaded ? SERVER.itemsRemovedPerDeath.get() : DEFAULT_ITEMS_REMOVED_PER_DEATH;
     }
 
-    public static int getMaxLives() {
-        return configLoaded ? SERVER.maxLives.get() : DEFAULT_MAX_LIVES;
+    public static int maxStoredLives() {
+        return MAX_STORED_LIVES;
     }
 
-    public static int livesConsumedPerDeath() {
-        return configLoaded ? SERVER.livesConsumedPerDeath.get() : DEFAULT_LIVES_CONSUMED_PER_DEATH;
+    public static int lifeCostPerDeath() {
+        return LIVES_CONSUMED_PER_DEATH;
     }
 
     public static boolean removeWholeStack() {
@@ -140,6 +153,10 @@ public final class SoulDebtConfig {
         return configLoaded ? SERVER.affectSpectatorPlayers.get() : DEFAULT_AFFECT_SPECTATOR_PLAYERS;
     }
 
+    public static boolean clientChatMessagesEnabled() {
+        return configLoaded ? SERVER.enableClientChatMessages.get() : DEFAULT_ENABLE_CLIENT_CHAT_MESSAGES;
+    }
+
     public static boolean showHud() {
         return DEFAULT_SHOW_HUD;
     }
@@ -150,14 +167,6 @@ public final class SoulDebtConfig {
 
     public static int hudOffsetY() {
         return DEFAULT_HUD_OFFSET_Y;
-    }
-
-    public static int hudBaseOffsetX() {
-        return DEFAULT_HUD_BASE_OFFSET_X;
-    }
-
-    public static int hudBaseOffsetY() {
-        return DEFAULT_HUD_BASE_OFFSET_Y;
     }
 
     public static int hudFloatingTextOffsetX() {
@@ -265,6 +274,14 @@ public final class SoulDebtConfig {
         return DEFAULT_EFFECT_COLOR_ITEMS_LOST;
     }
 
+    public static int effectColorXpLost() {
+        return DEFAULT_EFFECT_COLOR_XP_LOST;
+    }
+
+    public static int effectColorItemsAndXpLost() {
+        return DEFAULT_EFFECT_COLOR_ITEMS_AND_XP_LOST;
+    }
+
     public static float purchaseSuccessSoundVolume() {
         return (float) DEFAULT_PURCHASE_SUCCESS_SOUND_VOLUME;
     }
@@ -297,6 +314,14 @@ public final class SoulDebtConfig {
         return (float) DEFAULT_ITEMS_LOST_SOUND_PITCH;
     }
 
+    public static float xpLostSoundVolume() {
+        return (float) DEFAULT_XP_LOST_SOUND_VOLUME;
+    }
+
+    public static float xpLostSoundPitch() {
+        return (float) DEFAULT_XP_LOST_SOUND_PITCH;
+    }
+
     public static int purchaseSuccessParticleCount() {
         return DEFAULT_PURCHASE_SUCCESS_PARTICLE_COUNT;
     }
@@ -311,6 +336,10 @@ public final class SoulDebtConfig {
 
     public static int itemsLostParticleCount() {
         return DEFAULT_ITEMS_LOST_PARTICLE_COUNT;
+    }
+
+    public static int xpLostParticleCount() {
+        return DEFAULT_XP_LOST_PARTICLE_COUNT;
     }
 
     private static double commonDropChancePercent() {
@@ -397,6 +426,52 @@ public final class SoulDebtConfig {
         SoulDebt.LOGGER.info("Soul Debt loaded {} protected item ids (configLoaded={}).", parsed.size(), configLoaded);
     }
 
+    private static void formatLoadedConfig(ModConfig config) {
+        if (config.getLoadedConfig() == null) {
+            return;
+        }
+
+        Path path;
+        try {
+            path = config.getFullPath();
+        } catch (IllegalStateException ex) {
+            return;
+        }
+
+        CommentedConfig loaded = config.getLoadedConfig().config();
+        loaded.remove("lives");
+
+        TomlWriter writer = new TomlWriter();
+        writer.setIndentArrayElementsPredicate(SoulDebtConfig::shouldWriteArrayVertically);
+
+        StringWriter stringWriter = new StringWriter();
+        writer.write(loaded, stringWriter);
+        String formatted = stringWriter.toString();
+
+        try {
+            if (Files.exists(path) && formatted.equals(Files.readString(path, StandardCharsets.UTF_8))) {
+                return;
+            }
+            writer.write(loaded, path, WritingMode.REPLACE_ATOMIC);
+        } catch (Exception ex) {
+            SoulDebt.LOGGER.warn("Unable to format Soul Debt config at {}.", path, ex);
+        }
+    }
+
+    private static boolean shouldWriteArrayVertically(List<?> values) {
+        if (values.size() <= 1) {
+            return false;
+        }
+
+        for (Object value : values) {
+            if (!(value instanceof String)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private static Set<ResourceLocation> parseProtectedItems(List<? extends String> ids) {
         Set<ResourceLocation> parsed = new HashSet<>();
         for (String id : ids) {
@@ -446,14 +521,13 @@ public final class SoulDebtConfig {
 
     public static final class Server {
         public final ModConfigSpec.IntValue itemsRemovedPerDeath;
-        public final ModConfigSpec.IntValue maxLives;
-        public final ModConfigSpec.IntValue livesConsumedPerDeath;
         public final ModConfigSpec.BooleanValue removeWholeStack;
         public final ModConfigSpec.BooleanValue enableXpLossOnItemPenalty;
         public final ModConfigSpec.IntValue xpLossPercentOnItemPenalty;
         public final ModConfigSpec.BooleanValue blockPlayerXpOrbDropOnDeath;
         public final ModConfigSpec.BooleanValue affectCreativePlayers;
         public final ModConfigSpec.BooleanValue affectSpectatorPlayers;
+        public final ModConfigSpec.BooleanValue enableClientChatMessages;
         public final ModConfigSpec.BooleanValue enableLifeAppleOffer;
         public final ModConfigSpec.IntValue lifeAppleEmeraldCost;
         public final ModConfigSpec.IntValue lifeAppleLivesGranted;
@@ -489,7 +563,7 @@ public final class SoulDebtConfig {
                     .translation("souldebt.config.remove_whole_stack")
                     .define("remove_whole_stack", DEFAULT_REMOVE_WHOLE_STACK);
             enableXpLossOnItemPenalty = builder
-                    .comment("If true, players also lose XP when Soul Debt removes items on death.")
+                    .comment("If true, players can also lose XP when they die without stored lives.")
                     .translation("souldebt.config.enable_xp_loss_on_item_penalty")
                     .define("enable_xp_loss_on_item_penalty", DEFAULT_ENABLE_XP_LOSS_ON_ITEM_PENALTY);
             xpLossPercentOnItemPenalty = builder
@@ -510,15 +584,11 @@ public final class SoulDebtConfig {
                     .define("affect_spectator_players", DEFAULT_AFFECT_SPECTATOR_PLAYERS);
             builder.pop();
 
-            builder.push("lives");
-            maxLives = builder
-                    .comment("Hard cap for lives a player can store.")
-                    .translation("souldebt.config.max_lives")
-                    .defineInRange("max_lives", DEFAULT_MAX_LIVES, 0, 10000);
-            livesConsumedPerDeath = builder
-                    .comment("How many lives are consumed on each death before penalties apply.")
-                    .translation("souldebt.config.lives_consumed_per_death")
-                    .defineInRange("lives_consumed_per_death", DEFAULT_LIVES_CONSUMED_PER_DEATH, 1, 100);
+            builder.push("messages");
+            enableClientChatMessages = builder
+                    .comment("If false, Soul Debt does not send chat messages to players.")
+                    .translation("souldebt.config.enable_client_chat_messages")
+                    .define("enable_client_chat_messages", DEFAULT_ENABLE_CLIENT_CHAT_MESSAGES);
             builder.pop();
 
             builder.push("trader_offer");

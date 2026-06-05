@@ -3,6 +3,7 @@ package net.mirai.souldebt.data;
 import com.mojang.serialization.Codec;
 import java.util.function.Supplier;
 import net.mirai.souldebt.SoulDebt;
+import net.mirai.souldebt.config.SoulDebtConfig;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.attachment.AttachmentType;
@@ -26,16 +27,21 @@ public final class SoulDebtAttachments {
     }
 
     public static int getLives(Player player) {
-        return player.getData(LIVES.get());
+        int stored = player.getData(LIVES.get());
+        int clamped = clampLives(stored);
+        if (stored != clamped) {
+            player.setData(LIVES.get(), clamped);
+        }
+        return clamped;
     }
 
     public static void setLives(Player player, int lives) {
-        player.setData(LIVES.get(), Math.max(0, lives));
+        player.setData(LIVES.get(), clampLives(lives));
     }
 
-    public static int addLives(Player player, int amount, int maxLives) {
+    public static int addLives(Player player, int amount) {
         int current = getLives(player);
-        int updated = Math.min(maxLives, Math.max(0, current + amount));
+        int updated = clampLives(current + amount);
         setLives(player, updated);
         return updated;
     }
@@ -48,5 +54,9 @@ public final class SoulDebtAttachments {
 
         setLives(player, current - 1);
         return true;
+    }
+
+    private static int clampLives(int lives) {
+        return Math.max(0, Math.min(SoulDebtConfig.maxStoredLives(), lives));
     }
 }

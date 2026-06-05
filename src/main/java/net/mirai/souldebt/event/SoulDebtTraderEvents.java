@@ -2,11 +2,13 @@ package net.mirai.souldebt.event;
 
 import net.mirai.souldebt.config.SoulDebtConfig;
 import net.mirai.souldebt.data.SoulDebtAttachments;
+import net.mirai.souldebt.data.SoulDebtRuntimeState;
 import net.mirai.souldebt.network.PlaySoulDebtEffectPayload;
 import net.mirai.souldebt.network.SoulDebtNetworking;
 import net.mirai.souldebt.util.SoulDebtLifeApple;
 import net.mirai.souldebt.util.SoulDebtMessages;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.npc.WanderingTrader;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -45,6 +47,27 @@ public final class SoulDebtTraderEvents {
         offers.add(offer);
     }
 
+    public static void onItemUseStart(LivingEntityUseItemEvent.Start event) {
+        if (!(event.getEntity() instanceof Player player)) {
+            return;
+        }
+
+        ItemStack stack = event.getItem();
+        if (!SoulDebtLifeApple.isMarked(stack) || !hasMaxStoredLives(player)) {
+            return;
+        }
+
+        event.setCanceled(true);
+        event.setDuration(0);
+
+        if (!player.level().isClientSide && player instanceof ServerPlayer serverPlayer) {
+            SoulDebtNetworking.syncLives(serverPlayer);
+            if (SoulDebtConfig.clientChatMessagesEnabled()) {
+                serverPlayer.sendSystemMessage(SoulDebtMessages.lifeAppleFull());
+            }
+        }
+    }
+
     public static void onItemUseFinish(LivingEntityUseItemEvent.Finish event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
@@ -55,10 +78,25 @@ public final class SoulDebtTraderEvents {
             return;
         }
 
-        int maxLives = SoulDebtConfig.getMaxLives();
-        int updated = SoulDebtAttachments.addLives(player, SoulDebtConfig.lifeAppleLivesGranted(), maxLives);
+        int before = SoulDebtAttachments.getLives(player);
+        if (before >= SoulDebtConfig.maxStoredLives()) {
+            SoulDebtNetworking.syncLives(player);
+            if (SoulDebtConfig.clientChatMessagesEnabled()) {
+                player.sendSystemMessage(SoulDebtMessages.lifeAppleFull());
+            }
+            return;
+        }
+
+        int updated = SoulDebtAttachments.addLives(player, SoulDebtConfig.lifeAppleLivesGranted());
+        int gained = updated - before;
         SoulDebtNetworking.syncLives(player);
-        player.sendSystemMessage(SoulDebtMessages.lifeAppleConsumed(SoulDebtConfig.lifeAppleLivesGranted(), updated));
+        if (gained <= 0) {
+            return;
+        }
+
+        if (SoulDebtConfig.clientChatMessagesEnabled()) {
+            player.sendSystemMessage(SoulDebtMessages.lifeAppleConsumed(gained, updated));
+        }
         SoulDebtNetworking.playEffect(player, PlaySoulDebtEffectPayload.PURCHASE_SUCCESS);
     }
 
@@ -73,5 +111,12 @@ public final class SoulDebtTraderEvents {
 
     private static boolean isMarkedLifeApple(ItemStack stack) {
         return SoulDebtLifeApple.isMarked(stack);
+    }
+
+    private static boolean hasMaxStoredLives(Player player) {
+        int lives = player.level().isClientSide
+                ? SoulDebtRuntimeState.CLIENT_LIVES.getOrDefault(player.getUUID(), 0)
+                : SoulDebtAttachments.getLives(player);
+        return lives >= SoulDebtConfig.maxStoredLives();
     }
 }

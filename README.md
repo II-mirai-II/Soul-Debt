@@ -19,15 +19,15 @@ Instead of deleting the entire inventory on death, Soul Debt makes players pay a
 
 ## Core Features ✨
 
-- Configurable life system with max lives and lives consumed per death.
+- Fixed 10-heart stored life system; each protected death consumes 1 stored life.
 - Players keep inventory on death, but Soul Debt applies its own penalty logic.
-- Soul Apples grant stored lives when consumed.
+- Soul Apples grant stored lives when consumed, capped at 10.
 - Wandering Traders can sell marked Soul Apples.
 - Vanilla mobs killed by players can drop marked Soul Apples through configurable tiers.
 - Random item sacrifice when the player has no usable lives.
-- Optional XP loss when item sacrifice happens.
+- Optional XP loss when the player dies without stored lives.
 - Protected item list for valuable items and backpack-style storage items.
-- Built-in HUD life counter with audiovisual feedback.
+- Built-in vanilla-health HUD integration with blue stored-life borders and audiovisual feedback.
 
 ## Soul Apple Sources 🍎
 
@@ -57,10 +57,10 @@ When a player dies:
 1. Soul Debt captures the player's inventory and XP state.
 2. The normal player drops are cleared.
 3. The inventory is restored after death.
-4. If the player has enough stored lives, lives are consumed.
+4. If the player has at least 1 stored life, exactly 1 life is consumed.
 5. If the player does not have enough lives, random eligible items are removed.
 6. If enabled, XP is also reduced when item sacrifice happens.
-7. The client HUD is synced with the updated life count.
+7. The client HUD updates the blue borders on the vanilla heart bar with the current stored-life count.
 
 Creative and spectator players are ignored by default, and the HUD is hidden while the local player is in creative or spectator mode.
 
@@ -75,13 +75,12 @@ config/souldebt-server.toml
 Main configurable areas:
 
 - Death penalty behavior.
-- Maximum stored lives.
-- Lives consumed per death.
 - Wandering Trader Soul Apple offer.
 - Soul Apple mob drop tiers.
+- Chat message visibility.
 - Protected item IDs.
 
-The generated config is intentionally focused on gameplay balance. HUD and audiovisual effect settings use internal defaults and are no longer exposed in the TOML.
+The generated config is intentionally focused on gameplay balance. The 10-life cap, one-life death cost, HUD, and audiovisual effect settings use internal defaults and are no longer exposed in the TOML.
 
 ## Protected Items 🛡️
 

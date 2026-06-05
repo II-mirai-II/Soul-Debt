@@ -83,13 +83,12 @@ public final class SoulDebtGameplayEvents {
         boolean consumedLife = false;
         List<ItemStack> removedStacks = new ArrayList<>();
         int xpLostPoints = 0;
-        int livesConsumedPerDeath = SoulDebtConfig.livesConsumedPerDeath();
 
         restorePreDeathState(revived, original, preDeathState);
 
-        if (lives >= livesConsumedPerDeath) {
+        if (lives >= SoulDebtConfig.lifeCostPerDeath()) {
             consumedLife = true;
-            lives -= livesConsumedPerDeath;
+            lives -= SoulDebtConfig.lifeCostPerDeath();
         } else {
             removedStacks = removeRandomSlots(revived, SoulDebtConfig.getItemsRemovedPerDeath(), SoulDebtConfig.removeWholeStack());
             xpLostPoints = applyXpLossPenalty(revived);
@@ -121,8 +120,12 @@ public final class SoulDebtGameplayEvents {
 
             if (summary.consumedLife()) {
                 SoulDebtNetworking.playEffect(serverPlayer, PlaySoulDebtEffectPayload.LIFE_CONSUMED);
-            } else if (!summary.removedStacks().isEmpty() || summary.xpLostPoints() > 0) {
+            } else if (!summary.removedStacks().isEmpty() && summary.xpLostPoints() > 0) {
+                SoulDebtNetworking.playEffect(serverPlayer, PlaySoulDebtEffectPayload.ITEMS_AND_XP_LOST);
+            } else if (!summary.removedStacks().isEmpty()) {
                 SoulDebtNetworking.playEffect(serverPlayer, PlaySoulDebtEffectPayload.ITEMS_LOST);
+            } else if (summary.xpLostPoints() > 0) {
+                SoulDebtNetworking.playEffect(serverPlayer, PlaySoulDebtEffectPayload.XP_LOST);
             }
         }
 
